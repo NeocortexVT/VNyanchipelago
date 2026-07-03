@@ -28,7 +28,7 @@ namespace Neo_VNyanArchipelago
         private static string connectedUser;
         private static string connectedPassword;
 
-        private string pluginVersion = "Vnyanchipelago v1.0";
+        private string pluginVersion = "Vnyanchipelago v1.1";
 
         public static async void WSDisconnect()
         {
@@ -167,11 +167,12 @@ namespace Neo_VNyanArchipelago
                                     CheckInfo["senderName"] = slotInfoDict[CheckInfo["senderSlot"]]["name"].ToString();
                                     CheckInfo["receiverSlot"] = jObject["receiving"].ToString();
                                     CheckInfo["receiverName"] = slotInfoDict[CheckInfo["receiverSlot"]]["name"].ToString();
-                                    CheckInfo["gameName"] = slotInfoDict[CheckInfo["receiverSlot"]]["game"].ToString();
+                                    CheckInfo["gameNameSender"] = slotInfoDict[CheckInfo["senderSlot"]]["game"].ToString();
+                                    CheckInfo["gameNameReceiver"] = slotInfoDict[CheckInfo["receiverSlot"]]["game"].ToString();
                                     CheckInfo["itemID"] = jObject["item"]["item"].ToString();
-                                    CheckInfo["itemName"] = itemDict[CheckInfo["gameName"]][int.Parse(CheckInfo["itemID"])];
+                                    CheckInfo["itemName"] = itemDict[CheckInfo["gameNameReceiver"]][int.Parse(CheckInfo["itemID"])];
                                     CheckInfo["locationID"] = jObject["item"]["location"].ToString();
-                                    CheckInfo["locationName"] = locationDict[CheckInfo["gameName"]][int.Parse(CheckInfo["locationID"])];
+                                    CheckInfo["locationName"] = locationDict[CheckInfo["gameNameSender"]][int.Parse(CheckInfo["locationID"])];
                                     CheckInfo["flag"] = jObject["item"]["flags"].ToString();
                                     CheckInfo["senderTeamID"] = playersDict[jObject["item"]["player"].ToObject<int>() - 1]["team"].ToString();
                                     CheckInfo["receiverTeamID"] = playersDict[jObject["receiving"].ToObject<int>() - 1]["team"].ToString();
