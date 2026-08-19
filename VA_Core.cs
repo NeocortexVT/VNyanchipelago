@@ -27,8 +27,9 @@ namespace Neo_VNyanArchipelago
         private static string[] versionArray;
         private static string connectedUser;
         private static string connectedPassword;
+        private static int teamSlot;
 
-        private string pluginVersion = "Vnyanchipelago v1.1";
+        private string pluginVersion = "Vnyanchipelago v1.2";
 
         public static async void WSDisconnect()
         {
@@ -121,6 +122,7 @@ namespace Neo_VNyanArchipelago
             {
                 if (jObject.ContainsKey("cmd"))
                 {
+                    string payload;
                     string command = jObject["cmd"].ToString();
                     switch (command)
                     {
@@ -130,6 +132,7 @@ namespace Neo_VNyanArchipelago
                             {
                                 slotInfoDict = (JObject)jObject["slot_info"];
                                 playersDict = (JArray)jObject["players"];
+                                Int32.TryParse(jObject["team"].ToString(), out teamSlot);
                             }
                             catch (Exception ex) { Debug.Log(ex.ToString()); }
                             break;
@@ -157,34 +160,115 @@ namespace Neo_VNyanArchipelago
                             break;
 
                         case "PrintJSON":
-                            if (jObject["type"].ToString() == "ItemSend") 
+                            Dictionary<string, string> CheckInfo = new Dictionary<string, string>();
+
+                            if (!jObject.ContainsKey("type")) 
                             {
-                                try
+                                if (jObject["data"][0]["text"].Contains("has completed all of their games"))
                                 {
-                                    Dictionary<string, string> CheckInfo = new Dictionary<string, string>();
+                                    Int32.TryParse(jObject["data"][0]["text"].ToString().Split(" ")[1][1..], out int teamNumber);
+                                    teamNumber--;
+                                    CheckInfo["teamID"] = (teamNumber).ToString();
 
-                                    CheckInfo["senderSlot"] = jObject["item"]["player"].ToString();
-                                    CheckInfo["senderName"] = slotInfoDict[CheckInfo["senderSlot"]]["name"].ToString();
-                                    CheckInfo["receiverSlot"] = jObject["receiving"].ToString();
-                                    CheckInfo["receiverName"] = slotInfoDict[CheckInfo["receiverSlot"]]["name"].ToString();
-                                    CheckInfo["gameNameSender"] = slotInfoDict[CheckInfo["senderSlot"]]["game"].ToString();
-                                    CheckInfo["gameNameReceiver"] = slotInfoDict[CheckInfo["receiverSlot"]]["game"].ToString();
-                                    CheckInfo["itemID"] = jObject["item"]["item"].ToString();
-                                    CheckInfo["itemName"] = itemDict[CheckInfo["gameNameReceiver"]][int.Parse(CheckInfo["itemID"])];
-                                    CheckInfo["locationID"] = jObject["item"]["location"].ToString();
-                                    CheckInfo["locationName"] = locationDict[CheckInfo["gameNameSender"]][int.Parse(CheckInfo["locationID"])];
-                                    CheckInfo["flag"] = jObject["item"]["flags"].ToString();
-                                    CheckInfo["senderTeamID"] = playersDict[jObject["item"]["player"].ToObject<int>() - 1]["team"].ToString();
-                                    CheckInfo["receiverTeamID"] = playersDict[jObject["receiving"].ToObject<int>() - 1]["team"].ToString();
-                                    // If people ask for slot-in-team info, copy the above two lines and replace ["team"] with ["slot"]
+                                    payload = JsonConvert.SerializeObject(CheckInfo);
 
-                                    string payload = JsonConvert.SerializeObject(CheckInfo);
-
-                                    VNyanInterface.VNyanInterface.VNyanTrigger.callTrigger("VNyanAP_CheckEvent", 0, 0, 0, payload, "", "");
-                                    if (CheckInfo["senderName"] == connectedUser) { VNyanInterface.VNyanInterface.VNyanTrigger.callTrigger("VNyanAP_UserSendItem", 0, 0, 0, payload, "", ""); }
-                                    if (CheckInfo["receiverName"] == connectedUser) { VNyanInterface.VNyanInterface.VNyanTrigger.callTrigger("VNyanAP_UserReceiveItem", 0, 0, 0, payload, "", ""); }
+                                    VNyanInterface.VNyanInterface.VNyanTrigger.callTrigger("VNyanAP_TeamFinish", 0, 0, 0, payload, "", "");
+                                    if (teamNumber == teamSlot) { VNyanInterface.VNyanInterface.VNyanTrigger.callTrigger("VNyanAP_UserTeamFinish", 0, 0, 0, payload, "", ""); }
+                                    else { VNyanInterface.VNyanInterface.VNyanTrigger.callTrigger("VNyanAP_OpponentTeamFinish", 0, 0, 0, payload, "", ""); }
                                 }
-                                catch (Exception ex) { Debug.Log(ex.ToString()); }
+                                return; 
+                            }
+
+                            switch (jObject["type"].ToString()) 
+                            { 
+                                case "ItemSend":
+                                    try
+                                    {
+                                        CheckInfo["senderSlot"] = jObject["item"]["player"].ToString();
+                                        CheckInfo["senderName"] = slotInfoDict[CheckInfo["senderSlot"]]["name"].ToString();
+                                        CheckInfo["receiverSlot"] = jObject["receiving"].ToString();
+                                        CheckInfo["receiverName"] = slotInfoDict[CheckInfo["receiverSlot"]]["name"].ToString();
+                                        CheckInfo["gameNameSender"] = slotInfoDict[CheckInfo["senderSlot"]]["game"].ToString();
+                                        CheckInfo["gameNameReceiver"] = slotInfoDict[CheckInfo["receiverSlot"]]["game"].ToString();
+                                        CheckInfo["itemID"] = jObject["item"]["item"].ToString();
+                                        CheckInfo["itemName"] = itemDict[CheckInfo["gameNameReceiver"]][int.Parse(CheckInfo["itemID"])];
+                                        CheckInfo["locationID"] = jObject["item"]["location"].ToString();
+                                        CheckInfo["locationName"] = locationDict[CheckInfo["gameNameSender"]][int.Parse(CheckInfo["locationID"])];
+                                        CheckInfo["flag"] = jObject["item"]["flags"].ToString();
+                                        CheckInfo["senderTeamID"] = playersDict[jObject["item"]["player"].ToObject<int>() - 1]["team"].ToString();
+                                        CheckInfo["receiverTeamID"] = playersDict[jObject["receiving"].ToObject<int>() - 1]["team"].ToString();
+                                        // If people ask for slot-in-team info, copy the above two lines and replace ["team"] with ["slot"]
+
+                                        payload = JsonConvert.SerializeObject(CheckInfo);
+
+                                        VNyanInterface.VNyanInterface.VNyanTrigger.callTrigger("VNyanAP_CheckEvent", 0, 0, 0, payload, "", "");
+                                        if (CheckInfo["senderName"] == connectedUser) { VNyanInterface.VNyanInterface.VNyanTrigger.callTrigger("VNyanAP_UserSendItem", 0, 0, 0, payload, "", ""); }
+                                        if (CheckInfo["receiverName"] == connectedUser) { VNyanInterface.VNyanInterface.VNyanTrigger.callTrigger("VNyanAP_UserReceiveItem", 0, 0, 0, payload, "", ""); }
+                                    }
+                                    catch (Exception ex) { Debug.Log(ex.ToString()); }
+                                    break;
+                                case "Goal":
+                                    try
+                                    {
+                                        CheckInfo["playerSlot"] = jObject["slot"].ToString();
+                                        CheckInfo["playerName"] = slotInfoDict[CheckInfo["playerSlot"]]["name"].ToString();
+                                        CheckInfo["gameName"] = slotInfoDict[CheckInfo["playerSlot"]]["game"].ToString();
+                                        CheckInfo["playerTeamID"] = playersDict[jObject["slot"].ToObject<int>() - 1]["team"].ToString();
+                                        // If people ask for slot-in-team info, copy the above two lines and replace ["team"] with ["slot"]
+
+                                        payload = JsonConvert.SerializeObject(CheckInfo);
+
+                                        VNyanInterface.VNyanInterface.VNyanTrigger.callTrigger("VNyanAP_GoalEvent", 0, 0, 0, payload, "", "");
+                                        if (CheckInfo["playerName"] == connectedUser) { VNyanInterface.VNyanInterface.VNyanTrigger.callTrigger("VNyanAP_UserGoal", 0, 0, 0, payload, "", ""); }                                    }
+                                    catch (Exception ex) { Debug.Log(ex.ToString()); }
+                                    break;
+                                case "Collect":
+                                    try
+                                    {
+                                        CheckInfo["playerSlot"] = jObject["slot"].ToString();
+                                        CheckInfo["playerName"] = slotInfoDict[CheckInfo["playerSlot"]]["name"].ToString();
+                                        CheckInfo["gameName"] = slotInfoDict[CheckInfo["playerSlot"]]["game"].ToString();
+                                        CheckInfo["playerTeamID"] = playersDict[jObject["slot"].ToObject<int>() - 1]["team"].ToString();
+                                        // If people ask for slot-in-team info, copy the above two lines and replace ["team"] with ["slot"]
+
+                                        payload = JsonConvert.SerializeObject(CheckInfo);
+
+                                        VNyanInterface.VNyanInterface.VNyanTrigger.callTrigger("VNyanAP_CollectEvent", 0, 0, 0, payload, "", "");
+                                        if (CheckInfo["playerName"] == connectedUser) { VNyanInterface.VNyanInterface.VNyanTrigger.callTrigger("VNyanAP_UserCollect", 0, 0, 0, payload, "", ""); }
+                                    }
+                                    catch (Exception ex) { Debug.Log(ex.ToString()); }
+                                    break;
+                                case "Release":
+                                    try
+                                    {
+                                        CheckInfo["playerSlot"] = jObject["slot"].ToString();
+                                        CheckInfo["playerName"] = slotInfoDict[CheckInfo["playerSlot"]]["name"].ToString();
+                                        CheckInfo["gameName"] = slotInfoDict[CheckInfo["playerSlot"]]["game"].ToString();
+                                        CheckInfo["playerTeamID"] = playersDict[jObject["slot"].ToObject<int>() - 1]["team"].ToString();
+                                        // If people ask for slot-in-team info, copy the above two lines and replace ["team"] with ["slot"]
+
+                                        payload = JsonConvert.SerializeObject(CheckInfo);
+
+                                        VNyanInterface.VNyanInterface.VNyanTrigger.callTrigger("VNyanAP_ReleaseEvent", 0, 0, 0, payload, "", "");
+                                        if (CheckInfo["playerName"] == connectedUser) { VNyanInterface.VNyanInterface.VNyanTrigger.callTrigger("VNyanAP_UserRelease", 0, 0, 0, payload, "", ""); }
+                                    }
+                                    catch (Exception ex) { Debug.Log(ex.ToString()); }
+                                    break;
+                                case "Part":
+                                    try
+                                    {
+                                        CheckInfo["playerSlot"] = jObject["slot"].ToString();
+                                        CheckInfo["playerName"] = slotInfoDict[CheckInfo["playerSlot"]]["name"].ToString();
+                                        CheckInfo["gameName"] = slotInfoDict[CheckInfo["playerSlot"]]["game"].ToString();
+                                        CheckInfo["playerTeamID"] = playersDict[jObject["slot"].ToObject<int>() - 1]["team"].ToString();
+                                        // If people ask for slot-in-team info, copy the above two lines and replace ["team"] with ["slot"]
+
+                                        payload = JsonConvert.SerializeObject(CheckInfo);
+
+                                        VNyanInterface.VNyanInterface.VNyanTrigger.callTrigger("VNyanAP_LeaveEvent", 0, 0, 0, payload, "", "");
+                                    }
+                                    catch (Exception ex) { Debug.Log(ex.ToString()); }
+                                    break;
                             }
                             break;
                         case "Bounced":
@@ -198,7 +282,7 @@ namespace Neo_VNyanArchipelago
                                     DeathLinkInfo["cause"] = jObject["data"]["cause"].ToString();
                                     //TODO Add game, sourceID, sourceTeam
 
-                                    string payload = JsonConvert.SerializeObject(DeathLinkInfo);
+                                    payload = JsonConvert.SerializeObject(DeathLinkInfo);
 
                                     VNyanInterface.VNyanInterface.VNyanTrigger.callTrigger("VNyanAP_DeathEvent", 0, 0, 0, payload, "", "");
                                 }
